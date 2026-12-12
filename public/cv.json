@@ -14,7 +14,7 @@
         "photo": "photo.jpg",
         "downloadLink": "cv.pdf"
     },
-    "summary": "Highly skilled .NET Developer with 6+ years of experience leveraging Agile and Waterfall methodologies to deliver efficient and collaborative projects. Proven ability to effectively communicate with clients, navigate complex requirements, and perform under pressure. Expertise in web application development using .NET Framework/Core, TypeScript, and related technologies. Strong problem-solving skills and stress resilience.",
+    "summary": "Highly skilled .NET Developer with 8+ years of experience leveraging Agile and Waterfall methodologies to deliver efficient and collaborative projects. Proven ability to effectively communicate with clients, navigate complex requirements, and perform under pressure. Expertise in web application development using .NET Framework/Core, TypeScript, and related technologies. Strong problem-solving skills and stress resilience.",
     "skills": {
         "Programming Languages | Technologies": [
             "C#",
@@ -64,25 +64,33 @@
     ],
     "experience": [
         {
-            "title": "Full Stack Developer",
+            "title": "Fullstack Developer",
+            "project": "ELEKS",
+            "period": "February 2026 - present"
+        },
+        {
+            "title": "Senior Fullstack Developer",
             "project": "Enterprise Resource Planning (ERP) Platform for K-12 Education",
-            "period": "June 2025 - present",
+            "period": "June 2025 - July 2026",
             "description": "A multi-tenant, cloud-based ERP platform designed for the K-12 education sector. The system integrates modules for student information management, financial administration, HR, and payroll to streamline district-wide operations and reporting.",
             "customer": "US Company",
-            "teamSize": "20+ members",
+            "teamSize": "5+ members",
             "technologies": [
                 ".NET Core",
-                "Angular",
                 "Web API",
-                "GitHub",
+                "Angular",
+                "TypeScript",
+                "AI Coding Agents (GitHub Copilot, LLMs)",
                 "Git",
+                "GitHub",
                 "Jenkins"
             ],
             "responsibilities": [
-                "Task breakdown and requirements clarification",
-                "Code review",
-                "Code development (.NET/Angular/TypeScript)",
-                "Leveraging AI tools for productivity enhancement"
+                "Executed an \"AI-First\" development approach, accelerating the implementation of complex user stories and core business logic across both the .NET backend and Angular frontend.",
+                "Analyzed and estimated business requirements, translating them into detailed technical specifications optimized for both human developers and autonomous AI coding agents.",
+                "Engineered precise prompts and context boundaries for AI tools to generate, refactor, and seamlessly integrate full-stack components.",
+                "Designed and delivered new internal tools from scratch while simultaneously modernizing existing legacy functionalities to improve system performance.",
+                "Conducted rigorous code reviews, ensuring that all code—whether human-written or AI-generated—strictly adhered to enterprise architectural standards, security protocols, and best practices."
             ]
         },
         {
