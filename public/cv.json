@@ -65,8 +65,43 @@
     "experience": [
         {
             "title": "Fullstack Developer",
-            "project": "ELEKS",
-            "period": "February 2026 - present"
+            "project": "ELEKS — Global Insurance Services Provider",
+            "period": "November 2026 - present",
+            "description": "Software development for a global provider of insurance services.",
+            "technologies": [
+                ".NET",
+                "React",
+                "SQL",
+                "Claude Code",
+                "Azure DevOps",
+                "ADO.NET",
+                "Azure Portal"
+            ],
+            "responsibilities": [
+                "Development and support of product functionality",
+                "User story refinement and breakdown",
+                "Implementation of user stories"
+            ]
+        },
+        {
+            "title": "Fullstack Developer",
+            "project": "ELEKS — Lighting Systems Management",
+            "period": "February 2026 - October 2026",
+            "description": "A solution for the management of lighting systems.",
+            "technologies": [
+                ".NET",
+                "React",
+                "MS SQL",
+                "Claude Code",
+                "Azure DevOps",
+                "ADO.NET",
+                "Azure Portal"
+            ],
+            "responsibilities": [
+                "Development and support of product functionality",
+                "User story refinement and breakdown",
+                "Implementation of user stories"
+            ]
         },
         {
             "title": "Senior Fullstack Developer",
