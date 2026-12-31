@@ -217,6 +217,7 @@ setInterval(clock,500);
     await new Promise(r=>{const u=auth.onAuthStateChanged(()=>{u();r()})});
     if(!auth.currentUser)await auth.signInAnonymously();
     me.pid=auth.currentUser.uid;
+    firebase.database.INTERNAL.forceLongPolling(); // працює і там, де мережа ріже WebSocket
     db=firebase.database();
     db.ref(".info/serverTimeOffset").on("value",s=>offset=s.val()||0);
     say("");$("name").value=me.name;$("join").value=linked;
