@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Шпигун</title>
+<style>
+:root{--bg:#f2efe8;--card:#fff;--ink:#1d1c1a;--mute:#6b675f;--line:#d9d4c9;--acc:#b3362b}
+@media (prefers-color-scheme:dark){:root{--bg:#141412;--card:#1f1e1b;--ink:#f0ede6;--mute:#a19c92;--line:#38352f;--acc:#e8675a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:20px}
+main{max-width:420px;margin:0 auto}
+h1{margin:0 0 4px;font-size:30px}h2{font-size:18px;margin:0 0 10px}
+p{margin:6px 0;color:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+label{display:block;font-size:14px;color:var(--mute);margin:8px 0 4px}
+input,select,button{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{margin-top:10px;cursor:pointer;font-weight:600}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.code{font:700 34px ui-monospace,monospace;letter-spacing:4px;text-align:center;color:var(--ink)}
+#secret{min-height:170px;display:flex;flex-direction:column;justify-content:center;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:14px;margin-top:10px}
+#secret b{font-size:28px}#secret .spy{color:var(--acc);font-size:30px}
+ul{columns:2;padding-left:18px;margin:8px 0 0;font-size:14px}
+ol{list-style:none;padding:0;margin:0}li{padding:3px 0}ol li{display:flex;justify-content:space-between;align-items:center;gap:8px}ol button{width:auto;margin:0;padding:4px 10px}
+[hidden]{display:none!important}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+</head>
+<body>
+<main>
+<h1>🕵️ Шпигун</h1>
+<p>Усі знають локацію, крім одного. Знайдіть його.</p>
+
+<p id="status" role="status">Підключення…</p>
+
+<div id="lobby" hidden>
+<section>
+<label for="name">Ваше ім'я</label>
+<input id="name" maxlength="20" autocomplete="off">
+<label for="join">Код кімнати (якщо приєднуєтесь)</label>
+<input id="join" autocomplete="off" autocapitalize="characters" maxlength="5">
+<button class="main" id="enter">Приєднатися</button>
+<button id="create">Створити кімнату (я ведучий)</button>
+</section>
+</div>
+
+<div id="game" hidden>
+<section>
+<p style="text-align:center">Код кімнати</p>
+<div class="code" id="code"></div>
+<button id="copy">Скопіювати посилання для гравців</button>
+<h2 id="who" style="margin-top:12px"></h2>
+<p id="meta"></p>
+<div id="secret" aria-live="polite"></div>
+<button class="main" id="show">Показати / сховати</button>
+</section>
+<section>
+<h2 id="timer" style="font-size:36px;text-align:center;margin:0">08:00</h2>
+<div id="hostbox">
+<button class="main" id="next"></button>
+<button id="tbtn"></button>
+</div>
+</section>
+<section>
+<h2 id="ptitle">Гравці</h2>
+<ol id="players"></ol>
+</section>
+<section>
+<details><summary>Усі можливі локації</summary><ul id="locs"></ul></details>
+<details><summary>Правила</summary>
+<p>По черзі ставте одне одному запитання про локацію. Відповідайте так, щоб свої зрозуміли, а шпигун ні.</p>
+<p>Будь-хто може запропонувати голосування. Шпигун може сам зупинити гру й назвати локацію: вгадав, то переміг.</p>
+</details>
+<button id="leave">Вийти з кімнати</button>
+</section>
+</div>
+</main>
+<script>
+const LOCS=["Офіс IT-компанії", "Літак", "Лікарня", "Школа", "Ресторан", "Пляж", "Космічна станція", "Кіностудія", "Піратський корабель", "Супермаркет", "Потяг", "Цирк", "Банк", "Готель", "Театр", "Поліцейський відділок", "Музей", "Спортзал", "Полярна станція", "Весілля"];
+const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",DUR=480000,$=id=>document.getElementById(id);
+const rand=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+let me={pid:"",name:"",code:""},client=null,room=null,roster={},players=[],joined=false,open=false,seenRound=0,busy=false;
+
+function save(){try{localStorage.setItem("spy3",JSON.stringify(me))}catch(e){}}
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+function say(t){$("status").textContent=t;$("status").hidden=!t}
+const BROKER="wss://broker.emqx.io:8084/mqtt";
+const base=()=>"shpyhun-v1/"+me.code;
+const isHost=()=>room&&room.host===me.pid;
+// retain: брокер пам'ятає останнє значення, тому новий гравець одразу бачить кімнату
+const send=(topic,data)=>new Promise((ok,no)=>{
+  if(!client.connected)return no(new Error("offline"));
+  client.publish(base()+topic,data===null?"":JSON.stringify(data),{qos:1,retain:true},e=>e?no(e):ok())});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const sorted=()=>Object.entries(roster).map(([id,p])=>({id,...p})).sort((a,b)=>a.ts-b.ts||(a.id<b.id?-1:1));
+const DENIED="Немає зв'язку. Перевірте інтернет і спробуйте ще раз.";
+async function run(fn){
+  if(busy||!client)return;busy=true;say("");
+  try{await fn()}catch(e){console.error(e);say(DENIED)}
+  busy=false;
+}
+function onMessage(topic,payload){
+  if(!me.code||!topic.startsWith(base()+"/"))return;
+  const rest=topic.slice(base().length+1),text=payload.toString();
+  let data=null;try{data=text?JSON.parse(text):null}catch(e){return}
+  if(rest==="state"){
+    if(!data){if(room)exit("Ведучий закрив кімнату.");return}
+    room=data;
+    if(room.round!==seenRound){seenRound=room.round;open=false}
+  }else if(rest.startsWith("p/")){
+    const id=rest.slice(2);
+    if(data)roster[id]=data;else delete roster[id];
+    players=sorted();
+    if(!data&&id===me.pid&&joined)return exit("Вас прибрали з кімнати.");
+  }else return;
+  render();
+}
+function reset(){joined=false;room=null;roster={};players=[];open=false;seenRound=0}
+function exit(msg){
+  if(me.code)client.unsubscribe(base()+"/#");
+  reset();me.code="";save();history.replaceState(null,"",location.pathname);render();say(msg||"");
+}
+async function connectRoom(code){
+  reset();me.code=code;
+  await new Promise((ok,no)=>client.subscribe(base()+"/#",{qos:1},e=>e?no(e):ok()));
+}
+async function waitState(){for(let i=0;i<40&&!room;i++)await sleep(100);return !!room}
+async function addPlayer(){
+  await sleep(700);
+  const mine=roster[me.pid];
+  // наступний номер: завжди після всіх, хто вже в кімнаті
+  const ts=mine?mine.ts:Math.max(Date.now(),...players.map(p=>p.ts+1));
+  await send("/p/"+me.pid,{name:me.name,ts});
+  joined=true;location.hash=me.code;save();render();
+}
+function readName(){
+  me.name=$("name").value.trim();
+  if(!me.name){say("Введіть ім'я.");return false}
+  return true;
+}
+$("create").onclick=()=>run(async()=>{
+  if(!readName())return;
+  let code="";for(let i=0;i<5;i++)code+=A[rand(A.length)];
+  await connectRoom(code);
+  room={host:me.pid,round:0,used:[],ids:[],spy:"",loc:-1,end:0};
+  await send("/state",room);await addPlayer();
+});
+$("enter").onclick=()=>run(async()=>{
+  if(!readName())return;
+  const code=$("join").value.trim().toUpperCase();
+  if(!/^[A-Z2-9]{5}$/.test(code))return say("Код складається з 5 символів.");
+  await connectRoom(code);
+  if(!await waitState())return exit("Кімнату не знайдено. Перевірте код.");
+  await addPlayer();
+});
+$("next").onclick=()=>run(async()=>{
+  if(players.length<3)return say("Потрібно щонайменше 3 гравці.");
+  let used=room.used.length<LOCS.length?room.used:[];
+  const free=LOCS.map((_,i)=>i).filter(i=>!used.includes(i)&&i!==room.loc),loc=free[rand(free.length)];
+  const ids=players.map(p=>p.id);
+  await send("/state",{...room,round:room.round+1,loc,used:[...used,loc],ids,spy:ids[rand(ids.length)],end:0});
+});
+$("tbtn").onclick=()=>run(async()=>{await send("/state",{...room,end:room.end?0:Date.now()+DUR})});
+$("leave").onclick=()=>run(async()=>{
+  joined=false;
+  if(isHost()){const ids=players.map(p=>p.id);room=null;await send("/state",null);for(const id of ids)await send("/p/"+id,null)}
+  else await send("/p/"+me.pid,null);
+  exit();
+});
+$("copy").onclick=async()=>{
+  const url=location.href.split("#")[0]+"#"+me.code;
+  try{await navigator.clipboard.writeText(url);say("Посилання скопійовано.")}catch(e){say(url)}
+};
+$("show").onclick=()=>{open=!open;render()};
+
+function clock(){
+  const s=room&&room.end?Math.max(0,Math.round((room.end-Date.now())/1000)):DUR/1000;
+  $("timer").textContent=s?String(s/60|0).padStart(2,"0")+":"+String(s%60).padStart(2,"0"):"Час вийшов!";
+}
+function render(){
+  const inRoom=!!me.code&&!!room;
+  $("lobby").hidden=inRoom||!client;$("game").hidden=!inRoom;
+  if(!inRoom)return;
+  const n=players.findIndex(p=>p.id===me.pid)+1;
+  $("code").textContent=me.code;
+  $("who").textContent=me.name+(n?" · №"+n:"")+(isHost()?" · ведучий":"");
+  $("meta").textContent=room.round?"Раунд "+room.round:"Чекаємо на гравців";
+  const inRound=room.ids.includes(me.pid),box=$("secret");
+  $("show").hidden=!inRound;
+  if(!room.round)box.replaceChildren(el("p",isHost()?"Коли всі зайшли, почніть раунд.":"Ведучий ще не почав гру."));
+  else if(!inRound)box.replaceChildren(el("p","Раунд уже триває. Ви вступите з наступного."));
+  else if(!open)box.replaceChildren(el("p","Приховано. Переконайтесь, що ніхто не підглядає."));
+  else if(room.spy===me.pid)box.replaceChildren(el("b","ВИ ШПИГУН","spy"),el("p","Вгадайте локацію й не видайте себе."));
+  else box.replaceChildren(el("p","Локація"),el("b",LOCS[room.loc]));
+  $("hostbox").hidden=!isHost();
+  $("leave").textContent=isHost()?"Закрити кімнату":"Вийти з кімнати";
+  $("next").textContent=room.round?"Наступний раунд":"Почати гру";
+  $("tbtn").textContent=room.end?"Скинути таймер":"Запустити таймер";
+  $("tbtn").hidden=!room.round;
+  $("ptitle").textContent="Гравці: "+players.length;
+  $("players").replaceChildren(...players.map((p,i)=>{
+    const li=el("li","");li.append(el("span",(i+1)+". "+p.name));
+    if(isHost()&&p.id!==me.pid){const b=el("button","✕");b.setAttribute("aria-label","Прибрати "+p.name);
+      b.onclick=()=>run(()=>send("/p/"+p.id,null));li.append(b)}
+    return li}));
+  clock();
+}
+$("locs").append(...LOCS.map(x=>el("li",x)));
+setInterval(clock,500);
+(function(){
+  try{Object.assign(me,JSON.parse(localStorage.getItem("spy3"))||{})}catch(e){}
+  if(!me.pid)me.pid="p"+[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,"0")).join("");
+  const linked=location.hash.slice(1).toUpperCase();
+  if(linked&&linked!==me.code)me.code="";
+  save();
+  if(!window.mqtt)return say("Не вдалося завантажити гру. Оновіть сторінку.");
+  client=window.mqtt.connect(BROKER,{reconnectPeriod:2000});
+  client.on("message",onMessage);
+  let first=true;
+  client.on("connect",async()=>{
+    say("");
+    if(!first)return; // після обриву бібліотека сама відновлює підписку
+    first=false;$("name").value=me.name;$("join").value=linked;
+    if(me.code){busy=true;await connectRoom(me.code);
+      if(await waitState()){await addPlayer()}else exit("Кімнату вже закрито.");
+      busy=false}
+    render();
+  });
+  client.on("offline",()=>say("Немає зв'язку, перепідключаюсь…"));
+})();
+</script>
+</body>
+</html>
