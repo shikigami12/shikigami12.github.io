@@ -84,7 +84,7 @@ let me={pid:"",name:"",code:""},client=null,room=null,roster={},players=[],joine
 function save(){try{localStorage.setItem("spy3",JSON.stringify(me))}catch(e){}}
 function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
 function say(t){$("status").textContent=t;$("status").hidden=!t}
-const BROKER="wss://broker.emqx.io:8084/mqtt";
+const BROKER="wss://mqtt.eclipseprojects.io/mqtt";
 const base=()=>"shpyhun-v1/"+me.code;
 const isHost=()=>room&&room.host===me.pid;
 // retain: брокер пам'ятає останнє значення, тому новий гравець одразу бачить кімнату
